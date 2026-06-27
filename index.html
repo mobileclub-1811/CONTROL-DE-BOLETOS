@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>La Última y Nos Vamos - Control Pro</title>
+    <style>
+        :root {
+            --bg-color: #f1f5f9;
+            --card-bg: #ffffff;
+            --primary: #1e293b;
+            --btn-guardar: #2563eb;
+            --disponible: #10b981;
+            --vendido: #64748b;
+            --seleccionado: #f59e0b;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--primary);
+            margin: 0;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1 { margin: 10px 0 5px 0; font-size: 1.6rem; text-align: center; text-transform: uppercase; }
+        h2 { margin: 0 0 20px 0; font-size: 1rem; color: #64748b; font-weight: normal; }
+
+        /* Buscador */
+        .buscador-container {
+            width: 100%;
+            max-width: 500px;
+            margin-bottom: 15px;
+            position: relative;
+        }
+        .buscador-container input {
+            width: 100%;
+            padding: 12px 40px 12px 15px;
+            font-size: 1rem;
+            border: 2px solid #cbd5e1;
+            border-radius: 25px;
+            box-sizing: border-box;
+            outline: none;
+        }
+        .buscador-container .lupa {
+            position: absolute;
+            right: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 1.2rem;
+            color: #94a3b8;
+        }
+
+        /* Bloque de Información del Boleto Seleccionado */
+        .formulario-boleto {
+            width: 100%;
+            max-width: 500px;
+            background: var(--card-bg);
+            padding: 15px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            margin-bottom: 15px;
+            box-sizing: border-box;
+            display: none; /* Se muestra solo al tocar un boleto */
+        }
+        .formulario-boleto h3 { margin: 0 0 10px 0; font-size: 1.1rem; }
+        .formulario-boleto label { font-weight: bold; font-size: 0.9rem; display: block; margin-bottom: 5px; }
+        .formulario-boleto input {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            box-sizing: border-box;
+        }
+
+        /* Botón de Guardar en la parte superior/fija */
+        .btn-guardar-cambios {
+            width: 100%;
+            max-width: 500px;
+            background-color: var(--btn-guardar);
+            color: white;
+            border: none;
+            padding: 14px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            border-radius: 25px;
+            cursor: pointer;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+        }
+
+        .contador-box {
+            display: flex;
+            gap: 20px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            font-size: 0.9rem;
+        }
+        .txt-vendidos { color: #ef4444; }
+        .txt-disponibles { color: var(--disponible); }
+
+        /* Grid */
+        .grid-boletos {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+            gap: 10px;
+            width: 100%;
+            max-width: 500px;
+            background: var(--card-bg);
+            padding: 15px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            box-sizing: border-box;
+        }
+
+        .boleto {
+            background-color: var(--disponible);
+            color: white;
+            border: none;
+            padding: 18px 0; /* Más grandes para el dedo */
+            font-size: 1.1rem;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            text-align: center;
+        }
+
+        /* Estados visuales */
+        .boleto.seleccionado {
+            background-color: var(--seleccionado) !important;
+            animation: pulse 1s infinite;
+        }
+        .boleto.vendido {
+            background-color: var(--vendido);
+            opacity: 0.6;
+        }
+        .boleto.oculto { display: none; }
+
+        .detalles-comprador {
+            font-size: 0.7rem;
+            display: block;
+            font-weight: normal;
+            margin-top: 3px;
+            color: #f1f5f9;
+            word-break: break-all;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.03); }
+            100% { transform: scale(1); }
+        }
+
+        .btn-reset {
+            margin-top: 40px;
+            background: none;
+            border: none;
+            color: #94a3b8;
+            cursor: pointer;
+            text-decoration: underline;
+            font-size: 0.8rem;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>La Última y Nos Vamos</h1>
+    <h2>Control de Boletos Teléfono/PC</h2>
+
+    <!-- BUSCADOR CON LUPA -->
+    <div class="buscador-container">
+        <input type="number" id="buscador" placeholder="🔍 Buscar número de boleto..." oninput="filtrarBoletos()">
+    </div>
+
+    <!-- FORMULARIO TEMPORAL -->
+    <div class="formulario-boleto" id="zonaFormulario">
+        <h3>Modificando Boleto #<span id="lblNumeroBoleto">X</span></h3>
+        <label>¿Quién lo compró? (Opcional):</label>
+        <input type="text" id="nombreComprador" placeholder="Ej. Juan Pérez">
+        <label>Estado:</label>
+        <select id="estadoSelect" style="width:100%; padding:10px; margin-bottom:15px; border-radius:6px; border:1px solid #cbd5e1;">
+            <option value="disponible">🟢 Disponible (Libre)</option>
+            <option value="vendido">🔴 Vendido</option>
+        </select>
+    </div>
+
+    <!-- BOTÓN GUARDAR TODO -->
+    <button class="btn-guardar-cambios" onclick="guardarCambios()">💾 GUARDAR CAMBIOS</button>
+
+    <div class="contador-box">
+        <span class="txt-disponibles">Disponibles: <span id="disponibles">0</span></span>
+        <span class="txt-vendidos">Vendidos: <span id="vendidos">0</span></span>
+    </div>
+
+    <!-- GRID DE BOLETOS -->
+    <div class="grid-boletos" id="contenedorBoletos"></div>
+
+    <button class="btn-reset" onclick="reiniciarTodo()">Borrar todo y reiniciar app</button>
+
+    <script>
+        const listaNumeros = [
+            351, 352, 353, 354, 355, 356, 357, 358, 359, 360,
+            361, 362, 363, 364, 365, 366, 367, 368, 369, 370,
+            371, 372, 373, 374, 375, 376, 377, 378, 379, 380,
+            381, 382, 383, 384, 385, 386, 387, 388, 389, 390,
+            391, 392, 393, 394, 395, 396, 397, 398, 399, 400
+        ];
+
+        // Base de datos local
+        let baseDatos = JSON.parse(localStorage.getItem('bdFiestaBoletos')) || {};
+        let boletoSeleccionadoActualmente = null;
+
+        const contenedor = document.getElementById('contenedorBoletos');
+        const zonaFormulario = document.getElementById('zonaFormulario');
+
+        function cargarBoletos() {
+            contenedor.innerHTML = '';
+            let vendidos = 0;
+
+            listaNumeros.forEach(num => {
+                const btn = document.createElement('button');
+                btn.classList.add('boleto');
+                btn.id = `b-${num}`;
+                
+                btn.innerHTML = `${num}`;
+
+                if (baseDatos[num] && baseDatos[num].estado === 'vendido') {
+                    btn.classList.add('vendido');
+                    vendidos++;
+                    if(baseDatos[num].comprador) {
+                        btn.innerHTML += `<span class="detalles-comprador">${baseDatos[num].comprador}</span>`;
+                    }
+                }
+
+                btn.onclick = () => abrirEditor(num);
+                contenedor.appendChild(btn);
+            });
+
+            document.getElementById('vendidos').innerText = vendidos;
+            document.getElementById('disponibles').innerText = listaNumeros.length - vendidos;
+        }
+
+        function abrirEditor(numero) {
+            if(boletoSeleccionadoActualmente) {
+                const previo = document.getElementById(`b-${boletoSeleccionadoActualmente}`);
+                if(previo) previo.classList.remove('seleccionado');
+            }
+
+            boletoSeleccionadoActualmente = numero;
+            const botonActual = document.getElementById(`b-${numero}`);
+            botonActual.classList.add('seleccionado');
+
+            zonaFormulario.style.display = 'block';
+            document.getElementById('lblNumeroBoleto').innerText = numero;
+            
+            const datosBoleto = baseDatos[numero] || { comprador: '', estado: 'disponible' };
+            document.getElementById('nombreComprador').value = datosBoleto.comprador || '';
+            document.getElementById('estadoSelect').value = datosBoleto.estado || 'disponible';
+            
+            zonaFormulario.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function guardarCambios() {
+            if (!boletoSeleccionadoActualmente) {
+                alert('Por favor, toca primero un número de boleto para editarlo.');
+                return;
+            }
+
+            const num = boletoSeleccionadoActualmente;
+            const compradorInput = document.getElementById('nombreComprador').value.trim();
+            const estadoInput = document.getElementById('estadoSelect').value;
+
+            if (estadoInput === 'vendido') {
+                const ahora = new Date();
+                const fechaStr = ahora.toLocaleDateString('es-MX', {day: '2-digit', month: '2-digit'});
+                const horaStr = ahora.toLocaleTimeString('es-MX', {hour: '2-digit', minute:'2-digit'});
+                
+                baseDatos[num] = {
+                    estado: 'vendido',
+                    comprador: compradorInput || 'Anónimo',
+                    fecha: `${fechaStr} a las ${horaStr}`
+                };
+            } else {
+                delete baseDatos[num];
+            }
+
+            localStorage.setItem('bdFiestaBoletos', JSON.stringify(baseDatos));
+            
+            zonaFormulario.style.display = 'none';
+            boletoSeleccionadoActualmente = null;
+            document.getElementById('buscador').value = '';
+            filtrarBoletos(); 
+            cargarBoletos();
+            
+            alert('¡Guardado correctamente!');
+        }
+
+        function filtrarBoletos() {
+            const query = document.getElementById('buscador').value.trim();
+            listaNumeros.forEach(num => {
+                const btn = document.getElementById(`b-${num}`);
+                if (query === '' || num.toString().includes(query)) {
+                    btn.classList.remove('oculto');
+                } else {
+                    btn.classList.add('oculto');
+                }
+            });
+        }
+
+        function reiniciarTodo() {
+            if (confirm('¿Quieres borrar TODOS los datos guardados de los compradores?')) {
+                baseDatos = {};
+                localStorage.removeItem('bdFiestaBoletos');
+                zonaFormulario.style.display = 'none';
+                cargarBoletos();
+            }
+        }
+
+        cargarBoletos();
+    </script>
+</body>
+</html>
